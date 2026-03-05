@@ -1,0 +1,176 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+  MODERATOR
+}
+
+enum PaymentType {
+  CARD
+  CASH
+  ONLINE
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+model Admin {
+  id        BigInt    @id @default(autoincrement())
+  full_name String
+  username  String    @unique
+  password  String
+  is_active Boolean   @default(true)
+  role      AdminRole @default(ADMIN)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@map("admins")
+}
+
+model Saller {
+  id             BigInt    @id @default(autoincrement())
+  full_name      String
+  email          String    @unique
+  phone_number   String    @unique
+  password       String
+  image_url      String?
+  company_name   String
+  company_stir   String    @unique
+  e_imzo         String?
+  address        String
+  is_active      Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  products       Product[]
+
+  @@map("sallers")
+}
+
+model Customer {
+  id           BigInt             @id @default(autoincrement())
+  full_name    String
+  phone_number String             @unique
+  image_url    String?
+  address      String?
+  password     String
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  orders       Order[]
+  cards        CardsOfCustomer[]
+
+  @@map("customers")
+}
+
+model Category {
+  id          BigInt    @id @default(autoincrement())
+  name        String    @unique
+  description String?
+  image_url   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  products    Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id          BigInt              @id @default(autoincrement())
+  name        String
+  description String?
+  price       Decimal             @db.Decimal(10, 2)
+  quantity    Int                 @default(0)
+  saller_id   BigInt
+  category_id BigInt
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  saller      Saller              @relation(fields: [saller_id], references: [id], onDelete: Cascade)
+  category    Category            @relation(fields: [category_id], references: [id])
+  images      ImagesOfProduct[]
+  order_items OrderItem[]
+
+  @@map("products")
+}
+
+model ImagesOfProduct {
+  id         BigInt  @id @default(autoincrement())
+  image_url  String
+  product_id BigInt
+
+  product    Product @relation(fields: [product_id], references: [id], onDelete: Cascade)
+
+  @@map("images_of_product")
+}
+
+model Order {
+  id          BigInt      @id @default(autoincrement())
+  customer_id BigInt
+  addresss    String
+  date        DateTime    @default(now())
+  status      OrderStatus @default(PENDING)
+  updatedAt   DateTime    @updatedAt
+
+  customer    Customer    @relation(fields: [customer_id], references: [id])
+  order_items OrderItem[]
+  payment     Payment?
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id         BigInt  @id @default(autoincrement())
+  product_id BigInt
+  amount     Int
+  order_id   BigInt
+
+  product    Product @relation(fields: [product_id], references: [id])
+  order      Order   @relation(fields: [order_id], references: [id], onDelete: Cascade)
+
+  @@map("order_items")
+}
+
+model Payment {
+  id       BigInt        @id @default(autoincrement())
+  order_id BigInt        @unique
+  type     PaymentType
+  status   PaymentStatus @default(PENDING)
+  date     DateTime      @default(now())
+
+  order    Order         @relation(fields: [order_id], references: [id])
+
+  @@map("payments")
+}
+
+model CardsOfCustomer {
+  id          BigInt   @id @default(autoincrement())
+  card_number String
+  expire_date String
+  customer_id BigInt
+
+  customer    Customer @relation(fields: [customer_id], references: [id], onDelete: Cascade)
+
+  @@map("cards_of_customer")
+}
